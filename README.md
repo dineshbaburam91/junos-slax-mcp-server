@@ -78,6 +78,33 @@ The assistant calls these for you; you rarely invoke them directly.
 - `read_pages(doc_id, start_page, end_page?)` — raw text of specific sections.
 - `list_documents()` — list sources, section counts, and any load errors.
 
+### Local optimization reports
+
+After optimizing a script, the assistant calls
+`save_slax_optimization(original_script, optimized_script, change_summary, script_name?)`
+and shares the returned `report_path`. The MCP server instructions require this
+step after every optimization, including manually authored changes.
+
+Each call automatically creates a unique local folder under
+`~/junos-slax-generated/optimizations/` containing:
+
+- `report.md` — a readable change summary and the complete unified diff.
+- `original.slax` and `optimized.slax` — the exact before/after versions.
+- `changes.diff` — a separately reusable patch.
+
+Open `report.md` in VS Code, optionally using Markdown Preview. No canvas,
+dashboard, or browser server is required. Earlier reports are never overwritten.
+Saving an unchanged script explicitly reports that there are no differences.
+Write failures are returned as errors rather than claiming that a report exists.
+
+This tool records changes; it does not perform optimization, syntax checking,
+equivalence testing, benchmarking, or deployment. Test results may be described
+in the summary only when actually measured. Reports and script snapshots can
+contain sensitive data: newly created report folders/files are private on POSIX
+and remain on the MCP server's machine until you remove them. If the MCP server
+runs remotely, these files are local to that server, not automatically downloaded
+to the editor's machine.
+
 The server creates `~/junos-slax-generated/` on the first save.
 Scaffolds and completed scripts from all server sessions are stored there with
 unique names, so saves do not overwrite earlier files. They remain until you
@@ -175,6 +202,7 @@ it on the target Junos release before use.
 | Tool | Purpose |
 |---|---|
 | `generate_slax_script` | Create a script scaffold and retrieve relevant references. |
+| `save_slax_optimization` | Save both script versions and a local summary/diff report after optimization. |
 | `search_docs` | Search the indexed Junos and SLAX sources. |
 | `answer_context` | Retrieve supporting passages for a question. |
 | `read_pages` | Read a section or page from a source. |
