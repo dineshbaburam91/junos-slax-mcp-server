@@ -480,14 +480,18 @@ dependencies = [
 [[package]]
 name = "junos-slax-mcp-server"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "httpx" },
-    { name = "junos-mcp-server" },
     { name = "mcp", extra = ["cli"] },
     { name = "pypdf" },
     { name = "truststore" },
+]
+
+[package.optional-dependencies]
+device = [
+    { name = "junos-mcp-server" },
 ]
 
 [package.dev-dependencies]
@@ -499,11 +503,12 @@ dev = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12.0" },
     { name = "httpx", specifier = ">=0.27.0" },
-    { name = "junos-mcp-server", git = "https://github.com/Juniper/junos-mcp-server.git" },
+    { name = "junos-mcp-server", marker = "extra == 'device'", git = "https://github.com/Juniper/junos-mcp-server.git" },
     { name = "mcp", extras = ["cli"], specifier = ">=1.2.0,<2" },
     { name = "pypdf", specifier = ">=5.1.0" },
     { name = "truststore", specifier = ">=0.9.0" },
 ]
+provides-extras = ["device"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.1.1" }]
