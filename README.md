@@ -35,18 +35,99 @@ is not installed, follow its [installation instructions](https://docs.astral.sh/
    ./install.sh
    ```
 
-   The installer creates the project environment, installs dependencies, and
-   adds or updates the `junos-slax` server entry in `.vscode/mcp.json`. Existing
-   MCP server entries are preserved.
+The server downloads remote sources once into a local cache and indexes PDFs
+in `docs/` and SLAX samples in `samples/` directly:
 
-3. Reload VS Code's MCP servers. The SLAX documentation, search, and script
-   generation tools are then available without device access.
+| id | kind | source |
+|----|------|--------|
+| `xml-hierarchy` | pdf | Day One: Navigating the Junos XML Hierarchy |
+| `automation-reference` | pdf | This Week: Junos Automation Reference |
+| `slax-manual` | html | [libslax SLAX Language Manual](https://juniper.github.io/libslax/slax-manual.html) |
+| `libslax-wiki` | wiki | [libslax wiki](https://github.com/Juniper/libslax/wiki) |
+| `local-translation-scripts` | local-pdf | `docs/TranslationScripts.pdf` |
+| `sample-<path>` | local-slax | `.slax` files under `samples/` |
+
+Other PDF files added under `docs/` (including subfolders) are indexed
+automatically. Their document IDs use a normalized version of their relative
+file path, prefixed with `local-`.
+
+Place UTF-8 `.slax` examples in `samples/`, including its `op/`, `commit/`,
+`event/`, `snmp/`, or `translation/` subfolders. Each sample has an ID based
+on its relative path, such as `sample-commit-license-check` for
+`samples/commit/license-check.slax`. Restart the server after adding or
+changing files: the catalog is discovered at startup and loaded documents are
+cached in memory. Search results and script-generation references can cite
+matching samples; `read_pages` returns the indexed script text.
 
 ### Enable Junos device tools (optional)
 
-To validate or deploy scripts on a device, first create a device inventory for
-`junos-mcp-server` and keep its credentials in that file, not in chat or source
-control. Run the installer with the inventory path:
+The assistant calls these for you; you rarely invoke them directly.
+
+- `generate_slax_script(scenario, script_type?, max_references?)` — **primary tool.**
+  Returns a ready-to-complete SLAX scaffold (op / commit / event / snmp /
+  translation) with the correct boilerplate, install notes, and grounding
+  passages from the docs and samples. The script type is inferred from the
+  scenario if not given. It also saves the scaffold and returns its absolute
+  `scaffold_path`.
+- `save_slax_script(script, script_name?)` — saves the completed script text
+  separately and returns its absolute `path`. After adapting a scaffold, the
+  assistant should call this tool and share the path with the user.
+- `search_docs(query, doc_id?, max_results?)` — ranked passage search across
+  remote sources, local PDFs in `docs/`, and SLAX files in `samples/`.
+- `answer_context(question, max_results?)` — supporting passages + citations for a question.
+- `read_pages(doc_id, start_page, end_page?)` — raw text of specific sections.
+- `list_documents()` — list sources, section counts, and any load errors.
+
+The server creates `~/junos-slax-generated/` on the first save.
+Scaffolds and completed scripts from all server sessions are stored there with
+unique names, so saves do not overwrite earlier files. They remain until you
+delete them; this scratch directory is not automatically cleaned up or
+indexed as samples. On POSIX systems, newly created directories and files are
+restricted to the current user. Previously saved files in
+`~/Documents/junos-slax-generated/` or the system temporary directory are not
+moved. The saved scaffold is not the final assistant-adapted
+script; saving the latter requires `save_slax_script`.
+
+### Device tools (via junos-mcp-server)
+
+These call [junos-mcp-server](https://github.com/Juniper/junos-mcp-server) as an
+MCP client over stdio — they do not re-implement device connectivity.
+
+- `validate_slax_on_device(script, router, script_name?)` — writes the script to
+  `/var/tmp/junos-slax/check` and runs `/usr/libexec/ui/slaxproc --check` on the device.
+- `deploy_slax_script(script, router, script_type, script_name?, run?, op_args?, commit_comment?)`
+  — validates, installs into the per-type scripts directory, commits the matching
+  `set system scripts ... file` (or event-options) statement, and optionally runs
+  an op script.
+- `check_device_connectivity()` — confirms junos-mcp-server launches and lists its tools.
+
+`router` must be a device name defined in the junos-mcp-server `devices.json`.
+
+## Connect to a Junos device and validate / run a script
+
+Device access is delegated to [junos-mcp-server](https://github.com/Juniper/junos-mcp-server)
+(PyEZ/NETCONF under the hood). This server launches it over stdio and calls its
+tools, so you only configure the device inventory in **one** place: the
+junos-mcp-server `devices.json`.
+
+### 1. Point at junos-mcp-server and its inventory
+
+| env var | default | purpose |
+|---------|---------|---------|
+| `JUNOS_MCP_DIR` | _(unset)_ | run jmcp from a local dev checkout instead of the installed package |
+| `JUNOS_MCP_DEVICES` | `devices.json` | inventory file (absolute, or resolved against the installed jmcp package) |
+| `JUNOS_MCP_CMD` | _(unset)_ | full launch command override (shell-split) |
+
+By default the installed `junos-mcp-server` console script is launched over
+stdio, so no path needs to be hardcoded.
+
+> **Security — keep credentials out of the chat/model.** Put passwords and SSH
+> keys only in `devices.json` (or a key file on disk). Never paste a password or
+> a private key into an assistant prompt. To run against a device, share only
+> the **device name** (the JSON key) and confirm it is a lab/non-production box.
+
+Create the inventory where the tools can find it and point at it with an
+absolute path:
 
 ```sh
 ./install.sh -d /absolute/path/to/devices.json
@@ -102,9 +183,12 @@ it on the target Junos release before use.
 | `deploy_slax_script` | Validate, install, and commit a script; optionally run an op script. |
 | `check_device_connectivity` | Check the optional Junos MCP backend and its tools. |
 
-Script validation, deployment, and connectivity checks require the optional
-device backend and a device inventory. The reference and script-generation
-tools work without device access.
+- `run_output` is the text the SLAX script emitted (its `<output>` / results).
+- If validation fails, `deployed` is `false`, nothing is committed, and the
+  failing `validation` block is returned.
+- `commit` / `event` / `snmp` / `translation` scripts are installed and
+  committed but not run (commit and translation scripts run during commit;
+  event scripts run on their trigger).
 
 ## Reference sources
 
