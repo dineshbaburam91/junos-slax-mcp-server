@@ -1,322 +1,152 @@
-# junos-slax-mcp-server
+# Junos SLAX MCP Server
 
-An MCP server that answers **Junos XML RPC** questions and **generates SLAX
-scripts** for a described scenario, grounded in official reference sources.
+An MCP server for Junos automation. It answers questions about Junos XML RPCs
+and SLAX, generates SLAX script drafts grounded in reference material, and can
+optionally validate or deploy scripts to Junos devices through
+[junos-mcp-server](https://github.com/Juniper/junos-mcp-server).
 
-## In plain words
+## What it can do
 
-Think of this as an **AI assistant for Junos automation**. You chat in plain
-English and it:
+- Search Junos XML RPC and SLAX references and return relevant passages.
+- Answer questions with supporting reference passages and citations.
+- Generate starter scripts for `op`, `commit`, `event`, and `snmp` use cases.
+- Optionally validate scripts on a device with `slaxproc --check`.
+- Optionally install and commit scripts on a device; run an `op` script after
+  deployment when requested.
 
-- **Answers questions** about Junos XML RPC and SLAX scripting, using the
-  official Juniper books and the SLAX manual (so answers are grounded, not made
-  up).
-- **Writes SLAX scripts** for what you describe (e.g. "warn on commit if an
-  interface has no description").
-- **Checks and runs** a script on a real Junos device for you (optional).
+The generated scripts are drafts. Review them for your Junos version and
+requirements, then validate them before deployment.
 
-SLAX is Juniper's scripting language for on-box automation; XML RPC is how Junos
-exposes its data/commands. You don't need to know the internals — just ask.
+## Install
 
-### What you can ask it
+You need Python 3.11 or later and [`uv`](https://docs.astral.sh/uv/). If `uv`
+is not installed, follow its [installation instructions](https://docs.astral.sh/uv/getting-started/installation/).
 
-Just type requests like these to your AI client; it picks the right tool for you:
+1. Get the project and enter its directory:
 
-- "Write an op script that lists interfaces that are down."
-- "Generate a commit script that blocks a commit if any interface lacks a description."
-- "How do I call the get-interface-information RPC in SLAX?"
-- "Validate this script on device lab1, then install it."
+   ```sh
+   git clone https://github.com/dineshbaburam91/junos-slax-mcp-server.git
+   cd junos-slax-mcp-server
+   ```
 
-You normally **don't call the tools below by hand** — the assistant runs them
-automatically based on your request. The list is a reference for what it can do.
+2. Run the installer:
 
-## Sources
+   ```sh
+   ./install.sh
+   ```
 
-The server downloads and indexes these once into a local cache:
+   The installer creates the project environment, installs dependencies, and
+   adds or updates the `junos-slax` server entry in `.vscode/mcp.json`. Existing
+   MCP server entries are preserved.
 
-| id | kind | source |
-|----|------|--------|
-| `xml-hierarchy` | pdf | Day One: Navigating the Junos XML Hierarchy |
-| `automation-reference` | pdf | This Week: Junos Automation Reference |
-| `slax-manual` | html | [libslax SLAX Language Manual](https://juniper.github.io/libslax/slax-manual.html) |
-| `libslax-wiki` | wiki | [libslax wiki](https://github.com/Juniper/libslax/wiki) |
+3. Reload VS Code's MCP servers. The SLAX documentation, search, and script
+   generation tools are then available without device access.
 
-## Tools
+### Enable Junos device tools (optional)
 
-The assistant calls these for you; you rarely invoke them directly.
-
-- `generate_slax_script(scenario, script_type?, max_references?)` — **primary tool.**
-  Returns a ready-to-complete SLAX scaffold (op / commit / event / snmp) with the
-  correct boilerplate, install notes, and grounding passages from the docs. The
-  script type is inferred from the scenario if not given.
-- `search_docs(query, doc_id?, max_results?)` — ranked passage search across sources.
-- `answer_context(question, max_results?)` — supporting passages + citations for a question.
-- `read_pages(doc_id, start_page, end_page?)` — raw text of specific sections.
-- `list_documents()` — list sources, section counts, and any load errors.
-
-### Device tools (via junos-mcp-server)
-
-These call [junos-mcp-server](https://github.com/Juniper/junos-mcp-server) as an
-MCP client over stdio — they do not re-implement device connectivity.
-
-- `validate_slax_on_device(script, router, script_name?)` — writes the script to
-  `/var/tmp/junos-slax/check` and runs `/usr/libexec/ui/slaxproc --check` on the device.
-- `deploy_slax_script(script, router, script_type, script_name?, run?, op_args?, commit_comment?)`
-  — validates, installs into the per-type scripts directory, commits the matching
-  `set system scripts ... file` (or event-options) statement, and optionally runs
-  an op script.
-- `check_device_connectivity()` — confirms junos-mcp-server launches and lists its tools.
-
-`router` must be a device name defined in the junos-mcp-server `devices.json`.
-
-## Connect to a Junos device and validate / run a script
-
-Device access is delegated to [junos-mcp-server](https://github.com/Juniper/junos-mcp-server)
-(PyEZ/NETCONF under the hood). This server launches it over stdio and calls its
-tools, so you only configure the device inventory in **one** place: the
-junos-mcp-server `devices.json`.
-
-### 1. Point at junos-mcp-server and its inventory
-
-| env var | default | purpose |
-|---------|---------|---------|
-| `JUNOS_MCP_DIR` | _(unset)_ | run jmcp from a local dev checkout instead of the installed package |
-| `JUNOS_MCP_DEVICES` | `devices.json` | inventory file (absolute, or resolved against the installed jmcp package) |
-| `JUNOS_MCP_CMD` | _(unset)_ | full launch command override (shell-split) |
-
-By default the installed `junos-mcp-server` console script is launched over
-stdio, so no path needs to be hardcoded.
-
-> **Security — keep credentials out of the chat/model.** Put passwords and SSH
-> keys only in `devices.json` (or a key file on disk). Never paste a password or
-> a private key into an assistant prompt. To run against a device, share only
-> the **device name** (the JSON key) and confirm it is a lab/non-production box.
-
-Create the inventory where the tools can find it and point at it with an
-absolute path:
+To validate or deploy scripts on a device, first create a device inventory for
+`junos-mcp-server` and keep its credentials in that file, not in chat or source
+control. Run the installer with the inventory path:
 
 ```sh
-export JUNOS_MCP_DEVICES=/absolute/path/to/devices.json
+./install.sh -d /absolute/path/to/devices.json
 ```
 
-The entries are keyed by device name. **Password auth:**
+Relative inventory paths are resolved from the directory where you run the
+installer. The installer checks that the device backend exposes the required
+tools; it does not log in to or change a router. The inventory is not copied
+into this repository.
 
-```json
-{
-  "lab1": {
-    "ip": "10.1.1.1",
-    "port": 22,
-    "username": "lab",
-    "auth": { "type": "password", "password": "<your-password>" }
-  }
-}
-```
-
-**SSH-key auth** — the key stays as a file on disk (`private_key_path`), never
-in the JSON value or the chat:
-
-```json
-{
-  "lab1": {
-    "ip": "10.1.1.1",
-    "port": 22,
-    "username": "lab",
-    "ssh_config": "~/.ssh/config_jumphost",
-    "auth": { "type": "ssh_key", "private_key_path": "/home/lab/.ssh/lab_key.pem" }
-  }
-}
-```
-
-- `port` defaults to `22`; `ssh_config` is optional (use it to reach the device
-  via a jump host).
-- If the private key has a passphrase, load it into `ssh-agent` first so
-  connections don't prompt.
-- The device name you pass to the tools below (e.g. `lab1`) must match a key here.
-
-
-### 2. Confirm the device backend is wired up
-
-```python
-check_device_connectivity()
-# -> { "ok": true, "jmcp_tools": ["execute_junos_command", "load_and_commit_config", ...] }
-```
-
-### 3. Validate a SLAX script with slaxproc --check
-
-`validate_slax_on_device` writes the script to `/var/tmp/junos-slax/check` on the device and runs
-`/usr/libexec/ui/slaxproc --check`. `slaxproc --check` is silent on success, so
-`valid` is `true` when the output has no error text.
-
-```python
-validate_slax_on_device(script="<SLAX text>", router="lab1", script_name="set-arp-q-maxlen")
-```
-
-```json
-{
-  "router": "lab1",
-  "remote_path": "/var/tmp/junos-slax/check/set-arp-q-maxlen.slax",
-  "write_output": "",
-  "slaxproc_output": "",
-  "valid": true
-}
-```
-
-On a syntax error, `valid` is `false` and `slaxproc_output` contains the error,
-e.g. `set-arp-q-maxlen.slax:24: error: unexpected token ...`.
-
-### 4. Deploy, commit, and (for op scripts) run — see the output
-
-`deploy_slax_script` re-validates, installs into the per-type scripts directory,
-commits the matching `set system scripts ...` / `event-options` statement, and —
-for an op script with `run=True` — runs it and returns the **script output**.
-
-```python
-deploy_slax_script(
-    script="<SLAX text>",
-    router="lab1",
-    script_type="op",
-    script_name="show-arp-qlen",
-    run=True,
-    op_args="interface ge-0/0/0",
-)
-```
-
-```json
-{
-  "router": "lab1",
-  "script_type": "op",
-  "deployed": true,
-  "validation": { "valid": true, "remote_path": "/var/tmp/junos-slax/check/show-arp-qlen.slax" },
-  "remote_path": "/var/db/scripts/op/show-arp-qlen.slax",
-  "config": "set system scripts op file show-arp-qlen.slax",
-  "install_output": "",
-  "commit_output": "commit complete",
-  "run_command": "op show-arp-qlen interface ge-0/0/0",
-  "run_output": "Interface ge-0/0/0 is up"
-}
-```
-
-- `run_output` is the text the SLAX script emitted (its `<output>` / results).
-- If validation fails, `deployed` is `false`, nothing is committed, and the
-  failing `validation` block is returned.
-- `commit` / `event` / `snmp` scripts are installed and committed but not run
-  (commit scripts run on the next commit; event scripts run on their trigger).
-
-
-## Getting started
-
-### 1. Install
+By default, the installer updates this project's `.vscode/mcp.json`. To update
+a different VS Code MCP configuration, pass its path with `-c`:
 
 ```sh
-cd /path/to/junos-slax-mcp-server
-uv sync                      # creates the venv and installs dependencies
+./install.sh -c /path/to/mcp.json
 ```
 
-### 2. Start the server (manual smoke test)
+Run `./install.sh -h` to see all installer options. After installation, reload
+VS Code's MCP servers again to apply the updated configuration. Use device
+tools only with systems you are authorized to manage.
 
-The server speaks MCP over **stdio**, so running it directly just waits for a
-client to connect — that's expected. Use this only to confirm it starts without
-errors (Ctrl-C to stop):
+## Use
+
+Once registered, ask your MCP client to do things such as:
+
+- “Explain how the `get-interface-information` RPC is used in SLAX.”
+- “Write an op script that lists interfaces that are down.”
+- “Generate a commit script that warns when an interface has no description.”
+- “Validate this SLAX script on lab1.”
+
+The repository includes a small commit-script example at
+[`script_config/hello-world.slax`](./script_config/hello-world.slax). It emits
+a `Hello World!` warning during a commit. To use it, copy it to
+`/var/db/scripts/commit/hello-world.slax` on the device and configure:
+
+```text
+set system scripts commit file hello-world.slax
+```
+
+Commit scripts run during subsequent commits. Review the example and validate
+it on the target Junos release before use.
+
+## MCP tools
+
+| Tool | Purpose |
+|---|---|
+| `generate_slax_script` | Create a script scaffold and retrieve relevant references. |
+| `search_docs` | Search the indexed Junos and SLAX sources. |
+| `answer_context` | Retrieve supporting passages for a question. |
+| `read_pages` | Read a section or page from a source. |
+| `list_documents` | List sources and their load status. |
+| `validate_slax_on_device` | Check a script on a configured device. |
+| `deploy_slax_script` | Validate, install, and commit a script; optionally run an op script. |
+| `check_device_connectivity` | Check the optional Junos MCP backend and its tools. |
+
+Script validation, deployment, and connectivity checks require the optional
+device backend and a device inventory. The reference and script-generation
+tools work without device access.
+
+## Reference sources
+
+The server downloads and caches these sources when needed:
+
+- *Day One: Navigating the Junos XML Hierarchy*
+- *This Week: Junos Automation Reference*
+- [libslax language manual](https://juniper.github.io/libslax/slax-manual.html)
+- [libslax wiki](https://github.com/Juniper/libslax/wiki), including SLAX 1.1
+  material
+- [Junoscriptorium SLAX examples](https://github.com/Juniper/junoscriptorium)
+
+The default cache is `~/.cache/junos-slax-mcp`. Set
+`JUNOS_SLAX_CACHE_DIR` to use another directory.
+
+## Development and tests
+
+Run the server manually for a startup check:
 
 ```sh
 uv run python main.py
 ```
 
-In normal use you don't start it by hand — your MCP client launches it for you
-once it's registered (next step).
+It uses MCP over stdio and waits for a client connection.
 
-### 3. Add it to your `mcp.json`
-
-Register the server so your AI client (VS Code, Claude Desktop, etc.) can start
-it automatically. Use the **absolute path** to this folder for `cwd`.
-
-**VS Code** — create `.vscode/mcp.json` in your workspace (VS Code uses the
-`servers` key):
-
-```json
-{
-  "servers": {
-    "junos-slax": {
-      "command": "uv",
-      "args": ["run", "python", "main.py"],
-      "cwd": "/path/to/junos-slax-mcp-server",
-      "env": {
-        "JUNOS_MCP_DEVICES": "/absolute/path/to/devices.json"
-      }
-    }
-  }
-}
-```
-
-**Claude Desktop / other clients** — add to the client's config (these use the
-`mcpServers` key):
-
-```json
-{
-  "mcpServers": {
-    "junos-slax": {
-      "command": "uv",
-      "args": ["run", "python", "main.py"],
-      "cwd": "/path/to/junos-slax-mcp-server",
-      "env": {
-        "JUNOS_MCP_DEVICES": "/absolute/path/to/devices.json"
-      }
-    }
-  }
-}
-```
-
-- `cwd` must be this project folder so `uv` finds `pyproject.toml`.
-- The optional `env` block is only needed for the device tools — point
-  `JUNOS_MCP_DEVICES` at your inventory (see the device section above). The
-  doc/question/script-generation tools need no device config.
-- After editing `mcp.json`, reload/restart your client so it picks up the server.
-
-Once registered, just chat (see [What you can ask it](#what-you-can-ask-it)).
-
-## Configuration
-
-- `JUNOS_SLAX_CACHE_DIR` — override the download cache (default
-  `~/.cache/junos-slax-mcp`). Sources are fetched on first use and reused after.
-- `JUNOS_MCP_DIR` / `JUNOS_MCP_DEVICES` / `JUNOS_MCP_CMD` — optionally override
-  how junos-mcp-server is launched for the device tools (see the device section
-  above). By default the installed console script is used.
-
-## Testing
-
-Integration tests live in `tests/`. Install the dev dependencies and run them
-with pytest via `uv`:
+Run the automated tests with:
 
 ```sh
-uv sync            # installs pytest (dev group)
-uv run pytest      # run the full suite
+uv sync
+uv run pytest
 ```
 
-The suite has two groups, split by the `network` marker:
+The offline device-tool tests use a fake Junos MCP server and do not contact a
+router. The reference-pipeline tests download source material and are skipped
+when the sources are unreachable.
 
-| group | marker | needs network? | needs a device? |
-|-------|--------|----------------|-----------------|
-| Device tools | _(unmarked)_ | no | no — uses a sandboxed fake junos-mcp-server |
-| Reference pipeline | `network` | yes (downloads the docs) | no |
+## Optional device backend settings
 
-Run them selectively:
+The device backend can be configured through:
 
-```sh
-# Fast, fully offline: validate/deploy/run over a real stdio round-trip
-# against tests/fake_jmcp_server.py (no router touched).
-uv run pytest -m "not network"
+- `JUNOS_MCP_DEVICES` — device inventory path.
+- `JUNOS_MCP_DIR` — local `junos-mcp-server` checkout, when using one.
+- `JUNOS_MCP_CMD` — override the command used to launch the backend.
 
-# Downloads the Day One PDFs, SLAX manual, and libslax wiki, then exercises
-# search + script generation. Auto-skips if the sources are unreachable.
-uv run pytest -m network
-
-# A single test, with verbose output:
-uv run pytest tests/test_integration.py::test_deploy_op_script_installs_commits_and_runs -v
-```
-
-Notes:
-- The device-tool tests set `JUNOS_MCP_CMD` to launch the fake server, so they
-  never connect to a real device or to junos-mcp-server.
-- PDF parsing prints harmless `fontTools` warnings; they don't affect results.
-  Silence them with `uv run pytest -m network -p no:cacheprovider 2> >(grep -v fontTools)`
-  or just ignore them.
+The installer configures the inventory path when `-d` is supplied.

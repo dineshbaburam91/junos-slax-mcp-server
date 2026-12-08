@@ -1,0 +1,22 @@
+set openconfig-qos:qos queues queue 2 config name 2
+set openconfig-qos:qos forwarding-groups forwarding-group af1 config name af1
+set openconfig-qos:qos forwarding-groups forwarding-group af1 config output-queue 2
+set openconfig-qos:qos scheduler-policies scheduler-policy shared-policy config name shared-policy
+set openconfig-qos:qos scheduler-policies scheduler-policy shared-policy schedulers scheduler 1 config sequence 1
+set openconfig-qos:qos scheduler-policies scheduler-policy shared-policy schedulers scheduler 1 inputs input AF1 config id AF1
+set openconfig-qos:qos scheduler-policies scheduler-policy shared-policy schedulers scheduler 1 inputs input AF1 config input-type QUEUE
+set openconfig-qos:qos scheduler-policies scheduler-policy shared-policy schedulers scheduler 1 inputs input AF1 config queue 2
+set openconfig-qos:qos scheduler-policies scheduler-policy shared-policy schedulers scheduler 1 inputs input AF1 config weight 100
+set openconfig-qos:qos buffer-allocation-profiles buffer-allocation-profile shared-profile config name shared-profile
+set openconfig-qos:qos buffer-allocation-profiles buffer-allocation-profile shared-profile queues queue 2 config name 2
+set openconfig-qos:qos buffer-allocation-profiles buffer-allocation-profile shared-profile queues queue 2 config use-shared-buffer true
+set openconfig-qos:qos buffer-allocation-profiles buffer-allocation-profile shared-profile queues queue 2 config shared-buffer-limit-type STATIC
+set openconfig-qos:qos buffer-allocation-profiles buffer-allocation-profile shared-profile queues queue 2 config static-shared-buffer-limit-temporal 100
+set openconfig-qos:qos interfaces interface ae160 config interface-id ae160
+set openconfig-qos:qos interfaces interface ae160 interface-ref config interface ae160
+set openconfig-qos:qos interfaces interface ae160 output scheduler-policy config name shared-policy
+set openconfig-qos:qos interfaces interface ae160 output config buffer-allocation-profile shared-profile
+set openconfig-qos:qos interfaces interface ae161 config interface-id ae161
+set openconfig-qos:qos interfaces interface ae161 interface-ref config interface ae161
+set openconfig-qos:qos interfaces interface ae161 output scheduler-policy config name shared-policy
+set openconfig-qos:qos interfaces interface ae161 output config buffer-allocation-profile shared-profile

@@ -1,0 +1,26 @@
+/* Isolated PTX replay: candidate and committed snapshots come from the XML
+ * fixture. Never install this driver as a device translation script. */
+version 1.0;
+ns jcs = "http://xml.juniper.net/junos/commit-scripts/1.0";
+ns str extension = "http://exslt.org/strings";
+ns exsl extension = "http://exslt.org/common";
+import "openconfig-qos-interfaces.slax";
+
+function jcs:open() { result "fixture"; }
+var $committed = /commit-script-input/fixture-committed/configuration;
+function jcs:execute($connection, $rpc) { result $committed; }
+function jcs:syslog($priority, $message) { result ""; }
+function jcs:regex($pattern, $product) {
+    if ($product != "ptx10008") { <xsl:message terminate="yes"> "PTX fixture required"; }
+    if ($pattern == "(^[a-zA-Z]+)") { result "ptx"; }
+    else if ($pattern == "(^[a-zA-Z0-9]+)") { result "ptx10008"; }
+    else { <xsl:message terminate="yes"> "Unexpected regex"; }
+}
+function jcs:split($pattern, $text) {
+    if ($pattern != "(:)") { <xsl:message terminate="yes"> "Unexpected split"; }
+    result str:tokenize($text, ":");
+}
+function jcs:empty($value) {
+    if (exsl:object-type($value) == "node-set") { result not($value); }
+    else { result string($value) == ""; }
+}
