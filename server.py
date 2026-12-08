@@ -17,7 +17,6 @@ from mcp.server.fastmcp import FastMCP
 
 import jmcp_client
 from docs import DOCUMENTS, DocStore
-from optimization_reports import save_report
 from templates import (
     INSTALL_NOTES,
     SCRIPT_TYPES,
@@ -26,17 +25,7 @@ from templates import (
     scaffold_for,
 )
 
-mcp = FastMCP(
-    "junos-slax",
-    instructions=(
-        "After every SLAX optimization, call save_slax_optimization with the "
-        "original_script, optimized_script, script_name, and a concise change_summary, "
-        "even when you authored the changes yourself. This automatically saves both "
-        "versions and a report containing the diff and summary locally. Always share "
-        "a clickable link to report_path so the user can see what changed. "
-        "Saving a report does not prove equivalence or memory savings."
-    ),
-)
+mcp = FastMCP("junos-slax")
 store = DocStore()
 
 # Stable scratch directory shared across server restarts.
@@ -241,36 +230,6 @@ def generate_slax_script(
             "its returned path to the user."
         ),
     }
-
-
-@mcp.tool()
-def save_slax_optimization(
-    original_script: str,
-    optimized_script: str,
-    change_summary: str,
-    script_name: str = "script.slax",
-) -> dict[str, str]:
-    """Save an optimization's summary, unified diff, and both script versions locally.
-
-    Always call this after optimizing a SLAX script. Supply full original_script
-    and optimized_script source, not paths, and a human-readable change_summary
-    describing what changed and why. Include measured results only when supported
-    by actual tests, qualifying the workload used.
-
-    Every successful call saves original.slax, optimized.slax, changes.diff,
-    and report.md (summary plus diff) in a unique private directory under
-    ~/junos-slax-generated/optimizations. Returns their paths. Always share a
-    clickable link to report_path so the user can open the summary and diff.
-    Files remain until explicitly removed. Scripts may contain sensitive data;
-    do not put credentials in the summary.
-
-    No router access or deployment occurs. Syntax, functional equivalence,
-    and memory savings are not verified by this save operation.
-    """
-    return save_report(
-        GENERATED_DIR / "optimizations", original_script, optimized_script,
-        script_name, change_summary,
-    )
 
 
 def _slax_filename(script_name: str) -> str:
