@@ -78,6 +78,35 @@ The assistant calls these for you; you rarely invoke them directly.
 - `read_pages(doc_id, start_page, end_page?)` — raw text of specific sections.
 - `list_documents()` — list sources, section counts, and any load errors.
 
+### Memory-optimization review
+
+`suggest_slax_optimizations(script, script_name?, candidate_script?)` accepts
+SLAX **source text**, returns line-numbered static findings, a candidate script,
+and its unified diff. It does not execute scripts, contact routers, edit files,
+or deploy changes.
+
+```python
+suggest_slax_optimizations(
+    script="<complete SLAX source>",
+    script_name="openconfig-qos-acl.slax",
+)
+```
+
+For recognized helpers that query all named objects and then compare their
+names, the tool proposes adding a name key to the RPC. Smaller RPC responses
+may reduce XML allocations, but this depends on the target schema and workload.
+It also flags XML copies and repeated RPC call sites for review. Unsupported
+rewrites leave the source unchanged with an empty diff. Supply a manually
+authored `candidate_script` to obtain a diff for another proposed optimization.
+
+**Suggestions are not guarantees:** all candidates are marked non-deployable,
+with syntax, equivalence, and memory validation outstanding. Check key/schema
+semantics, inactive markers, defaults, inheritance, delta dependencies, errors,
+and operation ordering. Compare original and candidate outputs and resulting
+configurations, then measure successful equivalent workloads before accepting
+a change. Caching entire RPC responses can increase memory rather than save it.
+The tool returns a regression checklist; it does not run those tests.
+
 The server creates `~/junos-slax-generated/` on the first save.
 Scaffolds and completed scripts from all server sessions are stored there with
 unique names, so saves do not overwrite earlier files. They remain until you

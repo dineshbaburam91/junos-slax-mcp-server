@@ -17,6 +17,7 @@ from mcp.server.fastmcp import FastMCP
 
 import jmcp_client
 from docs import DOCUMENTS, DocStore
+from slax_optimization import suggest_optimizations
 from templates import (
     INSTALL_NOTES,
     SCRIPT_TYPES,
@@ -230,6 +231,28 @@ def generate_slax_script(
             "its returned path to the user."
         ),
     }
+
+
+@mcp.tool()
+def suggest_slax_optimizations(
+    script: str,
+    script_name: str = "script.slax",
+    candidate_script: str | None = None,
+) -> dict[str, object]:
+    """Suggest memory-focused changes and return a review-only unified diff.
+
+    Supply full SLAX source, not a path. No scripts, RPCs, or device commands
+    are executed, and no files are written. Findings have source line numbers.
+    Recognized unkeyed named-object RPC helpers get a draft keyed-RPC proposal;
+    unsupported source is left unchanged. Optionally supply candidate_script
+    authored from the findings to obtain its diff instead.
+
+    Neither functional equivalence nor memory savings can be guaranteed by
+    static analysis. Every candidate is marked unverified/non-deployable with
+    required regression/profiling checks. Preserve translation delta semantics,
+    namespaces, inactive handling, inheritance, errors, and operation ordering.
+    """
+    return suggest_optimizations(script, script_name, candidate_script)
 
 
 def _slax_filename(script_name: str) -> str:

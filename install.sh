@@ -150,6 +150,7 @@ else:
     env.pop("JUNOS_MCP_DEVICES", None)
 server.update(
     {
+        "type": "stdio",
         "command": str(python_path),
         "args": ["main.py"],
         "cwd": str(project_root),
