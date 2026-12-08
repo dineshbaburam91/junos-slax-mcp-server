@@ -1,2 +1,0 @@
-set openconfig-qos:qos queue-management-profiles queue-management-profile ECNProfile wred uniform config min-threshold-percent 3
-set openconfig-qos:qos queue-management-profiles queue-management-profile ECNProfile wred uniform config max-threshold-percent 5
